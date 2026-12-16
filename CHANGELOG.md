@@ -9,12 +9,51 @@ How releases are cut is described in [Releasing](README.md#releasing).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- **Opt-in known-CVE dependency scan** (`sbvf/sast/osv.py`, `scan_code --osv`):
+  reads committed lockfiles (`package-lock.json`, `poetry.lock`, `composer.lock`,
+  pinned `requirements*.txt`) and looks their exact versions up in the free, keyless
+  [OSV.dev](https://osv.dev) database, reporting the advisory id, CVE alias, fixed
+  version and severity (OWASP A03, CWE-1395). Off by default because it is the only
+  SAST step that uses the network; the sole data sent is each dependency's public
+  `{ecosystem, name, version}`. A lookup failure is reported, never shown as "0
+  vulnerable", and each advisory carries a best-effort `reachable` (is the package
+  imported?) annotation. The offline engine still never touches the network.
+
+- **Two-identity IDOR confirmation** (`sbvf/idorscan.py`): given two authenticated
+  accounts, SBVF confirms an insecure direct object reference by having the second
+  account read the first account's object and checking — via a three-response token
+  differential, not a naive body-similarity — that it was actually served the first
+  account's data. GET-only (it never replays state-changing requests), with guards
+  that reject identical accounts and that do not report a public endpoint (handled by
+  the missing-authentication probe) as an IDOR. Opt-in through
+  `confirm_findings(auth_b=...)`; a ready-made Juice Shop `GET /rest/basket/{id}`
+  example ships in `integrations`. (Reviewer item 7.4.)
+
 ### Security
 
 - Upgraded the dashboard frontend to **Next.js 15.5.29** (from 14.2.15, with React
   19), clearing all outstanding `npm audit` advisories — including unauthenticated
   RCE in the Image Optimization API and SSRF/response-forwarding issues that only
   have fixes in the 15.5.x line.
+
+### Fixed
+
+- The dashboard benchmark stream no longer ends silently when a run raises an
+  unexpected error: the failure is surfaced to the page as a `run_error` event
+  (previously only a disconnect was caught, so any other exception killed the
+  stream with no message).
+
+### Changed
+
+- Internal refactor of the dashboard server (`ui/server.py`): request routing moved
+  from long `if`/`elif` chains to a single regex route table, the repeated
+  database-off guard is now a `@requires_db` decorator, and the Server-Sent-Events
+  response headers are written through one `_start_sse()` helper. No change to the
+  HTTP API.
 
 ## [1.1.0] - 2026-12-13
 
@@ -67,6 +106,7 @@ and CI/CD integrations.
   secret redaction in findings, git-credential scrubbing, and a clone size cap for
   remote-repository scans.
 
-[Unreleased]: https://github.com/AliIbrahim996/sbvf/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/AliIbrahim996/sbvf/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/AliIbrahim996/sbvf/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/AliIbrahim996/sbvf/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/AliIbrahim996/sbvf/releases/tag/1.0.0
